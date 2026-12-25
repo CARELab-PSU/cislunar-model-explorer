@@ -192,15 +192,13 @@ canvas{display:block}
 // Earth–Moon barycentre, nondimensional (length L, GM_E + GM_M = 1, mean motion 1).
 // A model is (a) a law for the Earth–Moon vector rho(t), (b) a law for the Sun (or none),
 // (c) a solar potential: full or Hill (tidal). Coherence lives in (a): coherent models give
-// rho(t) the Sun-driven terms (variation, evection), incoherent ones a plain circle/ellipse.
+// rho(t) as a solution of their own equations (see LUNAR), incoherent ones a plain circle/ellipse.
 var PH = (function () {
   var GM_EM = 403503.2355, GM_S = 1.32712440018e11, EMRAT = 81.3005690699153;
   var MU = 1 / (1 + EMRAT), L = 385000.56;
   var TU = 1 / Math.sqrt(GM_EM / (L * L * L)), TU_D = TU / 86400, VU = L / TU;
   var MUS = GM_S / GM_EM, AS = 149597870.7 / L, NS = Math.sqrt((1 + MUS) / (AS * AS * AS));
-  var E_M = 0.0549, E_S = 0.0167, INC = 5.145 * Math.PI / 180;
-  var NA = 27.321661 / 27.554550;          // anomalistic / sidereal
-  var ND = 1 - NS;                         // synodic rate
+  var E_M = 0.0549, E_S = 0.0167;
   var RE = 6378.137 / L, RM = 1737.4 / L, SOI = 66100 / L;
   var D2R = Math.PI / 180;
 
@@ -210,13 +208,42 @@ var PH = (function () {
     { id: 'ER3BP', rho: 'kep', sun: null, coherent: true, note: 'Kepler ellipse, e = 0.0549' },
     { id: 'BCR4BP', rho: 'circ', sun: 'circ', pot: 'full', coherent: false, note: 'Circles for both; Earth–Moon ignores the Sun' },
     { id: 'HR4BP', rho: 'var', sun: 'circ', pot: 'hill', coherent: true, note: 'Variation orbit + tidal Sun' },
-    { id: 'QBC4BP', rho: 'var', sun: 'circ', pot: 'full', coherent: true, note: 'Variation orbit + full Sun' },
+    { id: 'QBC4BP', rho: 'sem', sun: 'circ', pot: 'body', coherent: true, note: 'Periodic Sun–Earth–Moon solution, full Sun' },
     { id: 'ECR4BP', rho: 'kep', sun: 'circ', pot: 'full', coherent: false, note: 'Kepler ellipse + circular Sun' },
-    { id: 'IQHR4BP', rho: 'quasi', sun: 'circ', pot: 'hill', coherent: true, note: 'Ellipse + evection + variation, tidal Sun' },
+    { id: 'IQHR4BP', rho: 'quasi', sun: 'circ', pot: 'hill', coherent: true, note: 'Planar quasi-periodic Hill orbit, tidal Sun' },
     { id: 'BER4BP', rho: 'kep', sun: 'kep', pot: 'full', coherent: false, note: 'Kepler ellipse + elliptic Sun' },
-    { id: 'QHR4BP', rho: 'quasi', sun: 'inc', pot: 'hill', coherent: true, note: 'As IQHR4BP, Sun out of plane' },
-    { id: 'Ephemeris', rho: 'eph', sun: 'eph', pot: 'full', coherent: true, note: 'DE421 Earth, Moon and Sun' },
+    { id: 'QHR4BP', rho: 'quasi3', sun: 'tilt', pot: 'hill', coherent: true, note: 'As IQHR4BP, with lunar inclination' },
+    { id: 'Ephemeris', rho: 'eph', sun: 'eph', pot: 'body', coherent: true, note: 'DE421 Earth, Moon and Sun' },
   ];
+
+  // ---------- the Moon of the coherent four-body models
+  // Solved numerically from each model's own equations, not taken from the theory of the real Moon:
+  //   var     HR4BP: Hill's variation orbit, rho'' = -rho/rho^3 + n^2 [3 (rho.u) u - rho], periodic
+  //   sem     QBC4BP: the periodic solution of the planar Sun-Earth-Moon problem (Andreu)
+  //   quasi   IQHR4BP: planar quasi-periodic solution of Hill's equation with the real Moon's
+  //           main elliptic term (22639.55" sin M)
+  //   quasi3  QHR4BP: the same in space, with its main latitude term (18461.40" sin F)
+  // x + iy = sum A exp(i(kD D + kM M + kF F)) and z = sum A sin(kD D + kM M + kF F), rows [kD, kM, kF, A],
+  // in the plane of the Sun with x toward the Sun. D: elongation, M: anomaly, F: angle from the node.
+  // M and F are the rates of M and F; that of D is 1 - N. They come out of the solution (real Moon
+  // 0.991548 and 1.004022). Units: mean motion 1, GM_E + GM_M = 1. N is the Sun's mean motion in them.
+  // Terms below 1e-8 (4 m) are left out.
+  var N = 0.074801326327302;
+  var LUNAR = {
+    'var': { M: 0, F: 0,
+      xy: [[1,0,0,0.99909314198],[3,0,0,0.00151433295],[5,0,0,0.00000587333],[7,0,0,0.00000003],[-1,0,0,-0.00868786115],[-3,0,0,0.00000016364]],
+      z: [] },
+    'sem': { M: 0, F: 0,
+      xy: [[-3,0,0,0.00000015455],[-2,0,0,-0.00000735976],[-1,0,0,-0.00868787997],[0,0,0,0.00044834699],[1,0,0,0.99909308432],[2,0,0,-0.00016073674],[3,0,0,0.00151437371],[4,0,0,-0.00000014741],[5,0,0,0.00000587389],[7,0,0,0.00000003001]],
+      z: [] },
+    'quasi': { M: 0.9914573958050031, F: 0.0,
+      xy: [[1,0,0,0.99748844294],[1,-1,0,-0.08213298639],[1,1,0,0.02753757124],[-1,1,0,-0.01630734305],[-1,0,0,-0.00850788902],[3,-1,0,0.00608665213],[3,0,0,0.00198507201],[1,2,0,0.00112886762],[-1,2,0,-0.00078390061],[1,-2,0,0.00038368098],[3,1,0,0.0001943829],[3,-2,0,0.00018811583],[1,3,0,0.00005460754],[5,-2,0,0.00005164411],[5,-1,0,0.00004079882],[-1,3,0,-0.00003990364],[-3,2,0,0.00001606872],[3,2,0,0.00001583713],[5,0,0,0.00001212438],[-1,-1,0,-0.00000954771],[1,-3,0,0.00000692698],[-3,1,0,-0.00000480357],[1,4,0,0.00000289247],[3,-3,0,-0.00000288883],[-3,3,0,0.00000243713],[-1,4,0,-0.00000238521],[5,-3,0,0.00000233046],[5,1,0,0.00000180771],[3,3,0,0.00000121106],[-1,-2,0,0.00000094958],[7,-2,0,0.00000068391],[7,-3,0,0.0000005164],[-3,0,0,0.00000048321],[7,-1,0,0.00000037308],[-3,4,0,0.00000031522],[1,-4,0,0.00000021116],[5,2,0,0.00000020824],[1,5,0,0.00000016217],[-1,5,0,-0.0000001519],[3,-4,0,-0.00000011258],[-3,-1,0,0.00000011048],[7,0,0,0.00000010754],[3,4,0,0.00000009004],[-1,-3,0,0.00000006588],[-5,3,0,0.00000006006],[-3,5,0,0.00000002952],[7,-4,0,0.00000002931],[-5,2,0,0.00000002832],[5,3,0,0.00000002105],[-5,1,0,0.00000002095],[5,-4,0,0.00000002035],[7,1,0,0.00000001956],[-3,-2,0,0.00000001098],[9,-3,0,0.00000001071],[-1,6,0,-0.00000001]],
+      z: [] },
+    'quasi3': { M: 0.9915575094927835, F: 1.0040197740594794,
+      xy: [[1,0,0,0.99547708741],[1,-1,0,-0.08196931094],[1,1,0,0.02747905092],[-1,1,0,-0.01620863083],[-1,0,0,-0.00834423117],[3,-1,0,0.00604556903],[1,0,-2,0.00198281596],[3,0,0,0.00197310671],[1,2,0,0.00112645307],[-1,2,0,-0.00077941197],[1,-2,0,0.00038832117],[3,1,0,0.00019321192],[3,-2,0,0.00018656785],[-1,0,2,-0.00018237128],[1,1,-2,0.00014419623],[1,-1,2,-0.00010205455],[3,0,-2,0.000086105],[1,-1,-2,0.00005504999],[1,3,0,0.00005449213],[5,-2,0,0.00005104813],[5,-1,0,0.00004036161],[-1,3,0,-0.00003967188],[-1,-1,2,0.00003777769],[-3,2,0,0.00001602782],[3,2,0,0.00001574169],[-1,1,2,-0.00001527523],[-1,1,-2,0.00001212703],[5,0,0,0.00001200153],[1,-2,2,0.0000080526],[1,-3,0,0.00000706001],[3,1,-2,-0.00000645266],[-1,-1,0,-0.00000593179],[1,0,2,-0.0000053211],[-3,1,0,-0.0000039825],[-1,0,-2,0.00000395857],[3,-1,-2,-0.0000037476],[1,4,0,0.00000288651],[3,-3,0,-0.00000287113],[-3,3,0,0.00000242265],[-1,4,0,-0.00000237135],[5,-3,0,0.00000229971],[1,-2,-2,0.00000226219],[-3,1,2,0.00000193349],[5,1,0,0.0000017896],[3,-2,2,-0.00000172662],[1,2,-2,-0.00000163064],[-3,0,2,0.00000160949],[3,3,0,0.00000120377],[-1,-2,0,0.00000109808],[-1,2,2,-0.00000107848],[5,-1,-2,0.00000083481],[3,-2,-2,-0.00000076807],[3,-1,2,-0.00000076724],[-3,0,0,0.0000007271],[7,-2,0,0.00000067334],[3,2,-2,-0.00000058517],[7,-3,0,0.00000050796],[-1,-1,-2,0.00000038804],[7,-1,0,0.00000036759],[1,1,2,-0.00000033965],[5,0,-2,0.00000032851],[-3,4,0,0.00000031041],[-1,2,-2,-0.00000024944],[-3,2,2,0.00000024099],[1,-4,0,0.00000021667],[5,2,0,0.00000020616],[1,1,-4,-0.0000002041],[3,0,-4,-0.00000020273],[1,5,0,0.00000016185],[-1,5,0,-0.00000015103],[-3,-1,0,0.0000001338],[1,-3,2,0.00000012915],[-1,-2,2,-0.00000011534],[3,-4,0,-0.00000011375],[1,-3,-2,0.00000010961],[7,0,0,0.000000106],[-3,2,-2,0.00000010106],[3,4,0,0.0000000895],[3,0,2,-0.000000088],[-3,1,-2,0.00000008059],[1,3,-2,-0.00000007506],[-1,3,2,-0.0000000746],[-1,-3,0,0.0000000734],[-3,-1,2,0.00000006323],[-5,3,0,0.00000005999],[3,-3,-2,-0.00000005605],[3,-3,2,0.00000005215],[3,3,-2,-0.00000004369],[-1,-1,4,0.00000004161],[-5,2,0,0.00000003455],[-1,-2,-2,0.00000003164],[-3,5,0,0.0000000288],[7,-4,0,0.00000002876],[-3,3,2,0.00000002682],[5,-2,-2,0.0000000265],[3,-1,-4,-0.00000002626],[1,2,2,-0.00000002584],[-5,1,0,0.00000002572],[5,-3,2,-0.00000002536],[5,-2,2,-0.00000002424],[-3,0,-2,0.00000002407],[5,-4,0,0.00000002305],[5,3,0,0.00000002085],[7,1,0,0.00000001928],[5,1,-2,-0.00000001919],[1,-2,4,0.0000000162],[-3,0,4,0.00000001548],[-3,-2,0,0.00000001289],[-5,1,2,0.0000000117],[9,-3,0,0.00000001049],[1,0,-4,-0.00000001037],[7,-1,-2,0.00000001011]],
+      z: [[0,0,1,0.08947982206],[0,-1,1,-0.00727186398],[-2,0,1,-0.00331917054],[0,1,1,0.00246334356],[-2,1,1,-0.00117476191],[2,-1,1,0.00054183803],[2,0,1,0.00017692275],[0,2,1,0.0001010204],[0,-2,1,-0.00008883829],[-2,-1,1,-0.00007987535],[-2,2,1,-0.00004726433],[2,-2,1,0.00001799787],[-4,1,1,-0.00001772426],[2,1,1,0.00001732676],[-2,0,3,-0.00001231348],[0,-1,3,-0.0000091399],[-4,0,1,-0.00000552164],[0,3,1,0.00000489015],[4,-2,1,0.000004574],[4,-1,1,0.00000361797],[-2,-2,1,-0.00000332429],[-2,3,1,-0.00000287706],[0,-3,1,-0.00000266618],[-2,-1,3,0.00000212513],[-4,2,1,-0.00000172909],[2,-3,1,0.00000161174],[2,2,1,0.00000141203],[-2,1,3,-0.00000127061],[4,0,1,0.00000107636],[-4,-1,1,-0.00000053362],[0,0,3,-0.00000047013],[-4,0,3,-0.00000027979],[0,4,1,0.00000025922],[4,-3,1,0.00000021194],[0,-2,3,0.00000019699],[-2,4,1,-0.00000018384],[-2,-3,1,-0.00000016837],[4,1,1,0.00000016053],[2,-2,3,-0.00000015562],[-6,2,1,-0.00000014707],[0,-4,1,-0.00000011302],[-6,1,1,-0.00000011194],[2,3,1,0.00000010801],[-2,2,3,-0.0000000927],[2,-1,3,-0.00000006875],[6,-2,1,0.00000006034],[2,-4,1,0.00000005343],[-4,1,3,0.00000004914],[6,-3,1,0.00000004552],[-4,-2,1,-0.00000004383],[6,-1,1,0.00000003296],[-6,0,1,-0.00000003287],[0,1,3,-0.00000002977],[-2,-2,3,0.00000002966],[-4,-1,3,0.00000001955],[4,2,1,0.0000000185],[0,-3,3,0.0000000166],[-6,3,1,-0.00000001474],[0,5,1,0.00000001454],[-4,4,1,0.00000001435],[-4,2,3,0.00000001282],[-2,5,1,-0.00000001213]] }
+  };
+  var A_LUNAR = Math.pow(N / NS, 2 / 3);   // their length unit in units of L: makes the month 27.3217 days
 
   // ---------- DE421 samples (geocentric ICRF km, every 0.25 day from 2026-01-01 TDB)
   var EPH = null;
@@ -240,7 +267,7 @@ var PH = (function () {
   function trueAnom(E, e) { return 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2)); }
   function meeus(jd) {
     var T = (jd - 2451545.0) / 36525;
-    return { D: (297.8501921 + 445267.1114034 * T) * D2R, Mp: (134.9633964 + 477198.8675055 * T) * D2R, Ms: (357.5291092 + 35999.0502909 * T) * D2R };
+    return { D: (297.8501921 + 445267.1114034 * T) * D2R, Mp: (134.9633964 + 477198.8675055 * T) * D2R, F: (93.2720950 + 483202.0175233 * T) * D2R, Ms: (357.5291092 + 35999.0502909 * T) * D2R };
   }
 
   // ---------- an epoch: the frame and every model's phases, from DE421
@@ -251,15 +278,11 @@ var PH = (function () {
     var z = [g[1] * v[2] - g[2] * v[1], g[2] * v[0] - g[0] * v[2], g[0] * v[1] - g[1] * v[0]], zn = Math.hypot(z[0], z[1], z[2]);
     var zh = [z[0] / zn, z[1] / zn, z[2] / zn], yh = [zh[1] * xh[2] - zh[2] * xh[1], zh[2] * xh[0] - zh[0] * xh[2], zh[0] * xh[1] - zh[1] * xh[0]];
     this.R = [xh, yh, zh]; this.day0 = day0;
-    var self = this, s0 = this.sunRel(0), s1 = this.sunRel(0.5 / TU_D);
+    var self = this, s0 = this.sunRel(0);
     var sn = Math.hypot(s0[0], s0[1], s0[2]);
     this.phi0 = Math.atan2(s0[1], s0[0]);
     this.beta0 = Math.asin(s0[2] / sn);
-    var rising = s1[2] / Math.hypot(s1[0], s1[1], s1[2]) > s0[2] / sn;
-    var su = Math.max(-1, Math.min(1, Math.sin(this.beta0) / Math.sin(INC)));
-    this.u0 = rising ? Math.asin(su) : Math.PI - Math.asin(su);
-    this.node = this.phi0 - Math.atan2(Math.cos(INC) * Math.sin(this.u0), Math.cos(this.u0));
-    var m = meeus(EPH.jd0 + day0); this.D0 = m.D; this.Mp0 = m.Mp; this.Ms0 = m.Ms;
+    var m = meeus(EPH.jd0 + day0); this.D0 = m.D; this.Mp0 = m.Mp; this.F0 = m.F; this.Ms0 = m.Ms;
     this.dist = gn;
     var mu2 = GM_EM, r = gn, vv = Math.hypot(v[0], v[1], v[2]) / 86400, rv = (g[0] * v[0] + g[1] * v[1] + g[2] * v[2]) / 86400;
     var ev = [0, 1, 2].map(function (k) { return ((vv * vv - mu2 / r) * g[k] - rv * v[k] / 86400) / mu2; });
@@ -269,11 +292,11 @@ var PH = (function () {
     this.sunPhase = ((this.phi0 / D2R) % 360 + 360) % 360;
     this.sunElev = this.beta0 / D2R;
     // law constants evaluated at t = 0, so every model starts phase-aligned with DE421
-    this.kep0 = this.kepLon(0); this.var0 = this.varLon(0); this.quasi0 = this.quasiLon(0);
+    this.kep0 = this.kepLon(0); this.lunar = {};
+    for (var law in LUNAR) this.alignLunar(law);
     var Es0 = kepE(this.Ms0, E_S); this.nuS0 = trueAnom(Es0, E_S);
     var d0 = gn / L;
     this.s0 = d0;
-    this.scale = { circ: 1, kep: 1, 'var': 1, quasi: 1, eph: 1 };   // physical laws, mean distance L
   }
   Epoch.prototype.rot = function (w, out) {
     var R = this.R;
@@ -288,31 +311,55 @@ var PH = (function () {
     return this.rot([s[0] - MU * g[0], s[1] - MU * g[1], s[2] - MU * g[2]], [0, 0, 0]);
   };
   Epoch.prototype.kepLon = function (t) {
-    var M = this.Mp0 + NA * t, E = kepE(M, E_M);
+    var M = this.Mp0 + t, E = kepE(M, E_M);
     return { r: 1 - E_M * Math.cos(E), c: trueAnom(E, E_M) - M };
   };
-  Epoch.prototype.varLon = function (t) {
-    var D2 = 2 * (this.D0 + ND * t);
-    return { r: 1 - 0.0076778 * Math.cos(D2), c: 0.0114898 * Math.sin(D2) };
+  // position (n = 0) or velocity (n = 1) of a LUNAR orbit at time tau (its own units), on axes that
+  // do not turn: x toward the Sun at tau = 0, z out of the plane of the Sun
+  function lunarAt(o, ph, tau, n) {
+    var D = ph.D + (1 - N) * tau, M = ph.M + o.M * tau, F = ph.F + o.F * tau, x = 0, y = 0, z = 0, i, k, a, w;
+    for (i = 0; i < o.xy.length; i++) {
+      k = o.xy[i]; a = k[0] * D + k[1] * M + k[2] * F + N * tau; w = k[0] * (1 - N) + k[1] * o.M + k[2] * o.F + N;
+      if (n) { x -= k[3] * w * Math.sin(a); y += k[3] * w * Math.cos(a); } else { x += k[3] * Math.cos(a); y += k[3] * Math.sin(a); }
+    }
+    for (i = 0; i < o.z.length; i++) {
+      k = o.z[i]; a = k[0] * D + k[1] * M + k[2] * F;
+      z += n ? k[3] * (k[0] * (1 - N) + k[1] * o.M + k[2] * o.F) * Math.cos(a) : k[3] * Math.sin(a);
+    }
+    return [x, y, z];
+  }
+  // Phases of a LUNAR orbit at t0 and the axes P that carry it into the epoch frame (Moon along x, orbit
+  // normal along z). M and F are the real Moon's mean values; D is chosen so that the Sun stands in its
+  // DE421 direction phi0 as seen from the model's own Earth-Moon line.
+  Epoch.prototype.alignLunar = function (law) {
+    var o = LUNAR[law], ph = { D: this.D0, M: this.Mp0, F: this.F0 }, P;
+    for (var k = 0; k < 20; k++) {
+      var r = lunarAt(o, ph, 0, 0), v = lunarAt(o, ph, 0, 1), rn = Math.hypot(r[0], r[1], r[2]);
+      var x = [r[0] / rn, r[1] / rn, r[2] / rn], z = [r[1] * v[2] - r[2] * v[1], r[2] * v[0] - r[0] * v[2], r[0] * v[1] - r[1] * v[0]], zn = Math.hypot(z[0], z[1], z[2]);
+      z = [z[0] / zn, z[1] / zn, z[2] / zn];
+      P = [x, [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]], z];
+      var off = wrap(Math.atan2(P[1][0], P[0][0]) - this.phi0);   // the Sun is along [1, 0, 0]
+      if (Math.abs(off) < 1e-14) break;
+      ph.D += off;
+    }
+    this.lunar[law] = { ph: ph, P: P };
   };
-  Epoch.prototype.quasiLon = function (t) {
-    var M = this.Mp0 + NA * t, D = this.D0 + ND * t;
-    return {
-      r: 1 - 0.0542988 * Math.cos(M) - 0.0096081 * Math.cos(2 * D - M) - 0.0076778 * Math.cos(2 * D) - 0.0014803 * Math.cos(2 * M),
-      c: 0.1097598 * Math.sin(M) + 0.0222354 * Math.sin(2 * D - M) + 0.0114898 * Math.sin(2 * D) + 0.0037280 * Math.sin(2 * M),
-    };
-  };
+  function turn(P, w, a, out) {
+    out[0] = a * (P[0][0] * w[0] + P[0][1] * w[1] + P[0][2] * w[2]);
+    out[1] = a * (P[1][0] * w[0] + P[1][1] * w[1] + P[1][2] * w[2]);
+    out[2] = a * (P[2][0] * w[0] + P[2][1] * w[1] + P[2][2] * w[2]);
+    return out;
+  }
   // Earth–Moon vector of a model at time t (inertial epoch frame, nondim)
   Epoch.prototype.rho = function (law, t, out) {
     if (law === 'eph') {
       var g = interp(EPH.moon, this.day0 + t * TU_D, _a);
       return this.rot(g, out);
     }
-    var a = this.scale[law], tau = t * Math.pow(a, -1.5), r = 1, th = tau;
-    if (law === 'kep') { var k = this.kepLon(tau); r = k.r; th = tau + k.c - this.kep0.c; }
-    else if (law === 'var') { var q = this.varLon(tau); r = q.r; th = tau + q.c - this.var0.c; }
-    else if (law === 'quasi') { var w = this.quasiLon(tau); r = w.r; th = tau + w.c - this.quasi0.c; }
-    out[0] = a * r * Math.cos(th); out[1] = a * r * Math.sin(th); out[2] = 0; return out;
+    if (LUNAR[law]) { var u = this.lunar[law]; return turn(u.P, lunarAt(LUNAR[law], u.ph, t * NS / N, 0), A_LUNAR, out); }
+    var r = 1, th = t;
+    if (law === 'kep') { var k = this.kepLon(t); r = k.r; th = t + k.c - this.kep0.c; }
+    out[0] = r * Math.cos(th); out[1] = r * Math.sin(th); out[2] = 0; return out;
   };
   Epoch.prototype.sun = function (law, t, out) {
     if (law === 'eph') { var s = this.sunRel(t); out[0] = s[0]; out[1] = s[1]; out[2] = s[2]; return out; }
@@ -321,10 +368,7 @@ var PH = (function () {
       var E = kepE(this.Ms0 + NS * t, E_S), d = AS * (1 - E_S * Math.cos(E)), ph = this.phi0 + trueAnom(E, E_S) - this.nuS0;
       out[0] = d * Math.cos(ph); out[1] = d * Math.sin(ph); out[2] = 0; return out;
     }
-    var u = this.u0 + NS * t, O = this.node, ci = Math.cos(INC), si = Math.sin(INC);   // 'inc'
-    out[0] = AS * (Math.cos(O) * Math.cos(u) - Math.sin(O) * ci * Math.sin(u));
-    out[1] = AS * (Math.sin(O) * Math.cos(u) + Math.cos(O) * ci * Math.sin(u));
-    out[2] = AS * si * Math.sin(u); return out;
+    return turn(this.lunar.quasi3.P, [Math.cos(NS * t), Math.sin(NS * t), 0], AS, out);   // 'tilt': a circle in the ecliptic, the Moon's plane is inclined to it
   };
   // synodic frame of a model at t: P(t) maps synodic (x, y, z) to inertial
   Epoch.prototype.frame = function (law, t) {
@@ -345,7 +389,7 @@ var PH = (function () {
 
   // ---------- forces
   function makeDeriv(ep, m, central) {
-    var rho = [0, 0, 0], rs = [0, 0, 0], w2 = Math.pow(ep.scale.circ, -3);
+    var rho = [0, 0, 0], rs = [0, 0, 0];
     return function (t, y, dy) {
       ep.rho(m.rho, t, rho);
       var ex = -MU * rho[0], ey = -MU * rho[1], ez = -MU * rho[2];
@@ -355,7 +399,7 @@ var PH = (function () {
       if (m.twobp) {                               // relative Kepler about the chosen primary
         var cx = central === 'M' ? mx : ex, cy = central === 'M' ? my : ey, cz = central === 'M' ? mz : ez, gm = central === 'M' ? MU : 1 - MU;
         var dx = x - cx, dyy = yy - cy, dz = z - cz, r3 = Math.pow(dx * dx + dyy * dyy + dz * dz, 1.5);
-        dy[3] = -gm * dx / r3 - w2 * cx; dy[4] = -gm * dyy / r3 - w2 * cy; dy[5] = -gm * dz / r3 - w2 * cz;   // primary on a circle: acceleration -n^2 * position
+        dy[3] = -gm * dx / r3 - cx; dy[4] = -gm * dyy / r3 - cy; dy[5] = -gm * dz / r3 - cz;   // primary on a circle: acceleration -n^2 * position
         return;
       }
       var d1x = x - ex, d1y = yy - ey, d1z = z - ez, r1 = d1x * d1x + d1y * d1y + d1z * d1z; r1 = r1 * Math.sqrt(r1);
@@ -363,12 +407,18 @@ var PH = (function () {
       ax = -(1 - MU) * d1x / r1 - MU * d2x / r2; ay = -(1 - MU) * d1y / r1 - MU * d2y / r2; az = -(1 - MU) * d1z / r1 - MU * d2z / r2;
       if (m.sun) {
         ep.sun(m.sun, t, rs);
-        if (m.pot === 'full') {
+        if (m.pot === 'full' || m.pot === 'body') {
           var sx = rs[0] - x, sy = rs[1] - yy, sz = rs[2] - z, s3 = sx * sx + sy * sy + sz * sz; s3 = s3 * Math.sqrt(s3);
           var b3 = rs[0] * rs[0] + rs[1] * rs[1] + rs[2] * rs[2]; b3 = b3 * Math.sqrt(b3);
-          ax += MUS * (sx / s3 - rs[0] / b3); ay += MUS * (sy / s3 - rs[1] / b3); az += MUS * (sz / s3 - rs[2] / b3);
+          var fx = rs[0] / b3, fy = rs[1] / b3, fz = rs[2] / b3;      // the barycentre's fall toward the Sun
+          if (m.pot === 'body') {                                      // as the Earth and the Moon really fall
+            var ax1 = rs[0] - ex, ay1 = rs[1] - ey, az1 = rs[2] - ez, a13 = Math.pow(ax1 * ax1 + ay1 * ay1 + az1 * az1, 1.5);
+            var ax2 = rs[0] - mx, ay2 = rs[1] - my, az2 = rs[2] - mz, a23 = Math.pow(ax2 * ax2 + ay2 * ay2 + az2 * az2, 1.5);
+            fx = (1 - MU) * ax1 / a13 + MU * ax2 / a23; fy = (1 - MU) * ay1 / a13 + MU * ay2 / a23; fz = (1 - MU) * az1 / a13 + MU * az2 / a23;
+          }
+          ax += MUS * (sx / s3 - fx); ay += MUS * (sy / s3 - fy); az += MUS * (sz / s3 - fz);
         } else {
-          var dd = Math.hypot(rs[0], rs[1], rs[2]), hx = rs[0] / dd, hy = rs[1] / dd, hz = rs[2] / dd, k3 = MUS / (dd * dd * dd);
+          var dd = Math.hypot(rs[0], rs[1], rs[2]), hx = rs[0] / dd, hy = rs[1] / dd, hz = rs[2] / dd, k3 = NS * NS;
           var pr = 3 * (x * hx + yy * hy + z * hz);
           ax += k3 * (pr * hx - x); ay += k3 * (pr * hy - yy); az += k3 * (pr * hz - z);
         }
