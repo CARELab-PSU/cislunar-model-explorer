@@ -967,7 +967,19 @@ $('tol-val').textContent = tolLabel(st.lt); $('dur-val').textContent = durDays()
 drawLegend(); writeIC();
 setEpoch(0);
 var rt = null; window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(function () { if (st.tab === 'traj') { resizePlot(); drawPlot(); drawDiv(); } else drawMapAll(); }, 120); });
+
+// What claire-commands.js needs: the page's own state and functions
+window.Explorer = {
+  $: $, PH: PH, st: st, TR: TR, G: G, ROWS: ROWS, MODEL_IDS: MODEL_IDS,
+  epoch: function () { return EP; }, distances: function () { return DV; },
+  decode: decode, val: val, best: best, nameOf: nameOf, altOf: altOf,
+  setEpoch: setEpoch, showTab: showTab, drawMapAll: drawMapAll, setAll: setAll, writeIC: writeIC, updateTT: updateTT, setZoom: setZoom, drawPlot: drawPlot,
+  propagate: function () { if (pending) { cancelAnimationFrame(pending); pending = null; } computeTraj(false); },
+  settle: function () { if (pending) this.propagate(); }   // finish a change that is still waiting to be drawn
+};
 })();
 </script>
+<script src="claire-bridge.js"></script>
+<script src="claire-commands.js"></script>
 </body>
 </html>

@@ -1,0 +1,279 @@
+[
+ {
+  "name": "help",
+  "description": "List the commands.",
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "app_ready",
+  "description": "Wait until the page has started.",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "timeout_s": {
+     "type": "number",
+     "description": "Range 1 to 300. Default 60."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "state",
+  "description": "What is on the screen: tab, epoch, tolerance, map, picked point, starting state, models and length of the trajectories. Example requests: \"what is on the screen\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "map_show",
+  "description": "Model map around the Moon: set the date, the tolerance and what is colored, and return the share of the map where each model passes. Error = |ephemeris minus model acceleration| / central gravity. Example requests: \"show where the CR3BP is good enough\", \"which model do I need at 1e-4\", \"model map for March 1\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "date": {
+     "type": "string",
+     "description": "Day in 2026, such as 2026-03-01. The maps are for every second day; the day used is returned."
+    },
+    "tolerance": {
+     "type": "number",
+     "description": "Relative acceleration error allowed. The page moves in quarter powers of ten; the value used is returned. Range 1e-8 to 0.1."
+    },
+    "color_by": {
+     "type": "string",
+     "enum": [
+      "best",
+      "2BP",
+      "CR3BP",
+      "ER3BP",
+      "BCR4BP",
+      "HR4BP",
+      "QBC4BP",
+      "ECR4BP",
+      "IQHR4BP",
+      "BER4BP",
+      "QHR4BP"
+     ],
+     "description": "best = the simplest model that passes, or one model to see its error."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "map_point",
+  "description": "Pick a point near the Moon and return every model's error there, and the simplest model that passes, for the epoch and tolerance on screen. Example requests: \"which model is good enough 3000 km above the Moon\", \"error of the BCR4BP at 10000 km toward Earth\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "altitude_km": {
+     "type": "number",
+     "description": "Altitude above the lunar surface, 10 to 1,500,000 km. The page has 48 steps; the one used is returned."
+    },
+    "angle_deg": {
+     "type": "number",
+     "description": "Direction from the Moon, counterclockwise: 0 away from Earth, 90 the way the Moon moves, 180 toward Earth."
+    },
+    "date": {
+     "type": "string",
+     "description": "Day in 2026, such as 2026-03-01. The maps are for every second day; the day used is returned."
+    },
+    "tolerance": {
+     "type": "number",
+     "description": "Range 1e-8 to 0.1."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "map_year",
+  "description": "Each model's error at the picked point through 2026: smallest, middle and largest value, when it is largest, and how often it passes the tolerance. Example requests: \"how does the error change over the year\", \"when is the CR3BP worst\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "model_about",
+  "description": "Show a model in the hierarchy and return its assumptions and whether it is coherent. Example requests: \"what does the QHR4BP assume\", \"is the BCR4BP coherent\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "model": {
+     "type": "string",
+     "enum": [
+      "2BP",
+      "P2BP",
+      "Addons",
+      "CR3BP",
+      "Hill",
+      "ER3BP",
+      "BCR4BP",
+      "QBC4BP",
+      "HR4BP",
+      "ECR4BP",
+      "BER4BP",
+      "IQHR4BP",
+      "QHR4BP",
+      "Eph",
+      "EphNP"
+     ],
+     "description": "Eph is the ephemeris model; EphNP adds nonspherical gravity and other forces."
+    }
+   },
+   "required": [
+    "model"
+   ]
+  }
+ },
+ {
+  "name": "trajectory_run",
+  "description": "Fly one starting state in several models and compare each with the ephemeris trajectory. Settings left out stay as they are. Planar start in the CR3BP rotating frame. Example requests: \"compare the DRO in all models\", \"fly a 100 km lunar orbit for 3 days\", \"start at rest at L1 on June 1\", \"how far does the CR3BP drift from the ephemeris\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "preset": {
+     "type": "string",
+     "enum": [
+      "lunar_orbit_100km",
+      "dro_70000km",
+      "rest_at_L1",
+      "rest_at_L2"
+     ],
+     "description": "A ready-made start. It sets the days too, and the two orbits near the Moon also set other_models_start_from to nearest_primary. Leave both out unless the user wants others."
+    },
+    "x": {
+     "type": "number",
+     "description": "Nondimensional position, barycenter at 0, Moon at 0.98785."
+    },
+    "y": {
+     "type": "number",
+     "description": ""
+    },
+    "vx_km_s": {
+     "type": "number",
+     "description": "Rotating-frame velocity."
+    },
+    "vy_km_s": {
+     "type": "number",
+     "description": ""
+    },
+    "days": {
+     "type": "integer",
+     "description": "Range 1 to 60."
+    },
+    "models": {
+     "type": "array",
+     "description": "Any of 2BP, CR3BP, ER3BP, BCR4BP, HR4BP, QBC4BP, ECR4BP, IQHR4BP, BER4BP, QHR4BP, Ephemeris. Keep Ephemeris in, since the others are compared with it."
+    },
+    "other_models_start_from": {
+     "type": "string",
+     "enum": [
+      "same_point",
+      "nearest_primary"
+     ],
+     "description": "same_point: same position and velocity in the CR3BP frame. nearest_primary: same state relative to each model's own Moon or Earth, the right choice for an orbit around one of them."
+    },
+    "date": {
+     "type": "string",
+     "description": "Day in 2026, such as 2026-03-01. The maps are for every second day; the day used is returned."
+    },
+    "threshold_km": {
+     "type": "number",
+     "description": "Also give the first day each model is farther than this from the ephemeris. Range 0.001 to any."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "trajectory_compare",
+  "description": "Distance of each model from the ephemeris on a given day of the trajectories on screen, and the first day over a threshold. Example requests: \"which model is closest after 10 days\", \"when does the CR3BP drift 1000 km\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "day": {
+     "type": "number",
+     "description": "Default: the last day. Range 0 to 60."
+    },
+    "threshold_km": {
+     "type": "number",
+     "description": "Range 0.001 to any."
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "trajectory_points",
+  "description": "One model's trajectory as rows (day, x, y, z), evenly thinned. Nondimensional CR3BP rotating frame. The integrator's steps are uneven in time. Example requests: \"give me the trajectory data\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "model": {
+     "type": "string",
+     "enum": [
+      "2BP",
+      "CR3BP",
+      "ER3BP",
+      "BCR4BP",
+      "HR4BP",
+      "QBC4BP",
+      "ECR4BP",
+      "IQHR4BP",
+      "BER4BP",
+      "QHR4BP",
+      "Ephemeris"
+     ],
+     "description": ""
+    },
+    "limit": {
+     "type": "integer",
+     "description": "Range 2 to 20000. Default 500."
+    }
+   },
+   "required": [
+    "model"
+   ]
+  }
+ },
+ {
+  "name": "view_show",
+  "description": "Switch between the model map and the trajectories, zoom the trajectory plot, or play it. Example requests: \"go to the map\", \"zoom in on the Moon\", \"animate it\".",
+  "input_schema": {
+   "type": "object",
+   "properties": {
+    "tab": {
+     "type": "string",
+     "enum": [
+      "map",
+      "trajectories"
+     ],
+     "description": ""
+    },
+    "zoom": {
+     "type": "string",
+     "enum": [
+      "earth_moon",
+      "moon",
+      "wide"
+     ],
+     "description": ""
+    },
+    "animate": {
+     "type": "boolean",
+     "description": ""
+    }
+   },
+   "required": []
+  }
+ }
+]
