@@ -875,7 +875,17 @@ function drawDiv() {
   var eph = TR.res && TR.res[MODEL_IDS.indexOf('Ephemeris')];
   if (!eph) { ctx.fillStyle = '#8f8b84'; ctx.fillText('Turn on the Ephemeris model to compare against it.', m.l, H / 2); DV = null; return; }
   var dd = durDays(), N = 240, series = [];
-  function at(r, t) { var lo = 0, hi = r.t.length - 1; if (t > r.t[hi]) return null; while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (r.t[mid] < t) lo = mid; else hi = mid; } var u = (t - r.t[lo]) / (r.t[hi] - r.t[lo] || 1); if (anchorMode() === 'frame') return [r.x[lo] + u * (r.x[hi] - r.x[lo]), r.y[lo] + u * (r.y[hi] - r.y[lo]), r.z[lo] + u * (r.z[hi] - r.z[lo])]; return [r.rx[lo] + u * (r.rx[hi] - r.rx[lo]), r.ry[lo] + u * (r.ry[hi] - r.ry[lo]), r.rz[lo] + u * (r.rz[hi] - r.rz[lo])]; }
+  function at(r, t) {   // position at time t: a cubic through the 4 nearest integration steps
+    var T = r.t, lo = 0, hi = T.length - 1; if (t > T[hi]) return null;
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (T[mid] < t) lo = mid; else hi = mid; }
+    var n = Math.min(4, T.length), s = Math.max(0, Math.min(T.length - n, lo - 1)), out = [0, 0, 0];
+    var P = anchorMode() === 'frame' ? [r.x, r.y, r.z] : [r.rx, r.ry, r.rz];
+    for (var a = s; a < s + n; a++) {
+      var w = 1; for (var b = s; b < s + n; b++) if (b !== a) w *= (t - T[b]) / (T[a] - T[b]);
+      for (var c = 0; c < 3; c++) out[c] += w * P[c][a];
+    }
+    return out;
+  }
   TR.res.forEach(function (r) {
     if (!r || r.model === 'Ephemeris') return; var v = [];
     for (var n = 0; n <= N; n++) { var t = n / N * dd / PH.TU_D, a = at(r, t), b = at(eph, t); v.push(a && b ? Math.max(1e-3, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * L) : NaN); }
