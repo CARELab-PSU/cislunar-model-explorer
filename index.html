@@ -221,14 +221,14 @@ var PH = (function () {
   // ---------- DE421 samples (geocentric ICRF km, every 0.25 day from 2026-01-01 TDB)
   var EPH = null;
   function setEphemeris(e) { EPH = { jd0: e.jd0, step: e.step, n: e.n, moon: Float64Array.from(e.moon), sun: Float64Array.from(e.sun) }; }
+  // 8-point Lagrange: the samples are 6 h apart, and a lower order gives the Moon a speed error of
+  // about 0.5 m/s, which a low lunar orbit turns into about 1000 km in 3 days
   function interp(arr, day, out) {
-    var x = day / EPH.step, i = Math.floor(x);
-    if (i < 1) i = 1; if (i > EPH.n - 3) i = EPH.n - 3;
-    var u = x - i, u2 = u * u, u3 = u2 * u;
-    var h00 = 2 * u3 - 3 * u2 + 1, h10 = u3 - 2 * u2 + u, h01 = -2 * u3 + 3 * u2, h11 = u3 - u2;
-    for (var k = 0; k < 3; k++) {
-      var p0 = arr[3 * (i - 1) + k], p1 = arr[3 * i + k], p2 = arr[3 * (i + 1) + k], p3 = arr[3 * (i + 2) + k];
-      out[k] = h00 * p1 + h10 * 0.5 * (p2 - p0) + h01 * p2 + h11 * 0.5 * (p3 - p1);
+    var n = 8, x = day / EPH.step, i = Math.max(0, Math.min(EPH.n - n, Math.floor(x) - n / 2 + 1)), u = x - i;
+    out[0] = out[1] = out[2] = 0;
+    for (var a = 0; a < n; a++) {
+      var c = 1; for (var b = 0; b < n; b++) if (b !== a) c *= (u - b) / (a - b);
+      for (var k = 0; k < 3; k++) out[k] += c * arr[3 * (i + a) + k];
     }
     return out;
   }
