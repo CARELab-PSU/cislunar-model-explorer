@@ -87,7 +87,7 @@ const ClaireBridge = (() => {
                           s.default !== undefined ? `Default ${JSON.stringify(s.default)}.` : ''].filter(Boolean).join(' ') }])),
           required: Object.entries(c.args || {}).filter(([, s]) => s.required).map(([k]) => k) } }));
     }
-    if (new URLSearchParams(location.search).has('claire')) {
+    if (new URLSearchParams(location.search).get('claire') === '1') {
       addEventListener('message', async e => {
         const m = e.data;
         if (!m || m.claire !== 'run') return;

@@ -35,7 +35,7 @@
     const a = X.decode(st.e), out = {};
     G.models.forEach((m, k) => {
       const n = [0, 0], ok = [0, 0];
-      for (let i = 0; i < G.nr; i++) { const o = X.altOf(i) < soiAltitude ? 0 : 1; for (let j = 0; j < G.na; j++) { n[o]++; if (X.val(a, k, i, j) < st.lt) ok[o]++; } }
+      for (let i = 0; i < G.nr; i++) { const o = X.altOf(i) < soiAltitude ? 0 : 1; for (let j = 0; j < G.na; j++) { const v = X.val(a, k, i, j); if (Number.isNaN(v)) continue; n[o]++; if (v < st.lt) ok[o]++; } }
       out[m] = { inside_soi_percent: Math.round(100 * ok[0] / n[0]), outside_percent: Math.round(100 * ok[1] / n[1]) };
     });
     return out;
@@ -62,9 +62,9 @@
   }
   const units = { mu: PH.MU, length_unit_km: PH.L, time_unit_days: PH.TU_D };
   const results = () => (TR.res || []).filter(Boolean);
-  function distanceAt(series, day) {  // km; the page samples each curve at 241 times
-    const D = X.distances(), n = Math.round(day / D.dd * D.N), v = series.v[n];
-    return Number.isFinite(v) ? v : null;
+  function distanceAt(r, day) {  // km, as the page's chart computes it, but at any time and not only at its 241 samples
+    const at = X.distances().at, t = day / PH.TU_D, a = at(r, t), b = at(TR.res[MODEL_IDS.indexOf('Ephemeris')], t);
+    return a && b ? Math.max(1e-3, Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * PH.L) : null;
   }
   function compare(threshold, day) {
     const D = X.distances(), out = {};
@@ -72,7 +72,7 @@
       const o = out[r.model] = { ended: r.status === 'done' ? 'ran to the end' : r.status, last_day: num(r.t[r.t.length - 1] * PH.TU_D, 2) };
       const s = D && D.s.find(x => x.id === r.model);
       if (!s) continue;
-      o.km_from_ephemeris = sig(distanceAt(s, day), 4);
+      o.km_from_ephemeris = sig(distanceAt(r, day), 4);
       const largest = Math.max(...s.v.filter(Number.isFinite));
       o.largest_km = sig(largest, 4);
       if (threshold !== undefined) { const n = s.v.findIndex(v => v > threshold); o.first_day_over_threshold = n < 0 ? null : num(n / D.N * D.dd, 2); }
@@ -130,6 +130,7 @@
           if (a.tolerance !== undefined) setTolerance(a.tolerance);
           X.drawMapAll(); look('mapwrap');
           const e = X.decode(st.e), { i, j } = st.sel, k = X.best(e, i, j);
+          if (k < 0) return { ...mapOut(), point: pointOut(), simplest_adequate: null, errors: null, note: 'The map has no data at this point on this date, because it is too close to Earth. Pick another point or date.' };
           return { ...mapOut(), point: pointOut(), simplest_adequate: k === NM ? null : X.nameOf(k), ...(k === NM ? { note: 'None of the ten models passes here; the page colors it as Ephemeris.' } : {}),
             errors: Object.fromEntries(G.models.map((m, n) => [m, { error: err(X.val(e, n, i, j)), passes: X.val(e, n, i, j) < st.lt }])) };
         } },
@@ -139,12 +140,15 @@
         run: () => {
           X.showTab('map');
           const { i, j } = st.sel, out = {};
-          G.models.forEach((m, k) => {
-            const v = ROWS.map((_, e) => X.val(X.decode(e), k, i, j)), s = [...v].sort((a, b) => a - b), top = s[s.length - 1];
-            out[m] = { smallest: err(s[0]), middle: err(s[s.length >> 1]), largest: err(top), largest_on: ROWS[v.indexOf(top)].epoch, passes_percent: Math.round(100 * v.filter(x => x < st.lt).length / v.length) };
+          const byDate = ROWS.map((r, e) => { const a = X.decode(e); return { on: r.epoch, v: G.models.map((_, k) => X.val(a, k, i, j)) }; }).filter(d => !d.v.some(Number.isNaN));
+          const n = byDate.length, missing = ROWS.length - n;
+          if (n) G.models.forEach((m, k) => {
+            const s = byDate.map(d => d.v[k]).sort((a, b) => a - b), top = s[n - 1];
+            out[m] = { smallest: err(s[0]), middle: err(s[n >> 1]), largest: err(top), largest_on: byDate.find(d => d.v[k] === top).on, passes_percent: Math.round(100 * s.filter(x => x < st.lt).length / n) };
           });
           look('timeline');
-          return { point: pointOut(), tolerance: sig(10 ** st.lt, 3), epochs: ROWS.length, models: out };
+          return { point: pointOut(), tolerance: sig(10 ** st.lt, 3), epochs: n, models: n ? out : null,
+            ...(missing ? { note: `The map has no data at this point on ${missing} of its ${ROWS.length} dates, because it is too close to Earth. They are left out.` } : {}) };
         } },
       'model.about': {
         about: 'Show a model in the hierarchy and return its assumptions and whether it is coherent.', say: ['what does the QHR4BP assume', 'is the BCR4BP coherent'],

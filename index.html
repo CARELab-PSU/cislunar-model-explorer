@@ -889,7 +889,7 @@ function drawDiv() {
   ctx.textAlign = 'start';
   series.forEach(function (s) { ctx.strokeStyle = COL[s.id]; ctx.lineWidth = 1.7; ctx.beginPath(); var pen = false; s.v.forEach(function (v, n) { if (!Number.isFinite(v)) { pen = false; return; } var y = Math.max(m.t, Math.min(H - m.b, Y(v))); if (pen) ctx.lineTo(X(n), y); else { ctx.moveTo(X(n), y); pen = true; } }); ctx.stroke(); });
   var tx = X(TR.tFrac * N); ctx.strokeStyle = '#ece9e2'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(tx, m.t); ctx.lineTo(tx, H - m.b); ctx.stroke();
-  DV = { m: m, W: W, N: N, s: series, dd: dd };
+  DV = { m: m, W: W, N: N, s: series, dd: dd, at: at };
 }
 $('div').addEventListener('mousemove', function (ev) {
   if (!DV) return; var r = $('div').getBoundingClientRect(), x = ev.clientX - r.left, n = Math.round((x - DV.m.l) / (DV.W - DV.m.l - DV.m.r) * DV.N);
